@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>水晶球童话 · 3D 交互圣诞树 | Fairytale Snow Globe</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Sans+SC:wght@300;400;500;600&family=Noto+Serif+SC:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- WebGL Canvas -->
+      <canvas id="scene-canvas"></canvas>
+
+      <!-- Subtle Drag & Drop Overlay -->
+      <div id="drop-overlay" class="drop-overlay hidden">
+        <div class="drop-card">
+          <div class="drop-icon">✨</div>
+          <h3>松手放入水晶球</h3>
+          <p>支持拖入本地照片生成 3D 拍立得，或拖入 MP3/WAV 切换圣诞音乐</p>
+        </div>
+      </div>
+
+      <!-- Top Header Bar -->
+      <header class="hud-top">
+        <div class="brand-block">
+          <div class="brand-badge">FAIRYTALE SNOW GLOBE · 2026</div>
+          <h1 class="brand-title">冬日水晶球童话</h1>
+          <p class="brand-subtitle" id="scene-status-hint">
+            拖拽旋转 · 点击树顶星放烟花 · 点击拍立得翻面读寄语
+          </p>
+        </div>
+
+        <div class="top-right-controls">
+          <!-- Theme Switcher Pills -->
+          <div class="glass-pill theme-switcher" role="group" aria-label="主题切换">
+            <button class="theme-dot active" data-theme="fairytale" title="暖冬童话">
+              <span style="background: linear-gradient(135deg, #1b6b4d, #f5c768)"></span>
+              <span class="dot-label">暖冬</span>
+            </button>
+            <button class="theme-dot" data-theme="aurora" title="极光冰雪">
+              <span style="background: linear-gradient(135deg, #38bdf8, #a78bfa)"></span>
+              <span class="dot-label">极光</span>
+            </button>
+            <button class="theme-dot" data-theme="rosegold" title="玫瑰粉金">
+              <span style="background: linear-gradient(135deg, #f472b6, #fde0b4)"></span>
+              <span class="dot-label">粉金</span>
+            </button>
+            <button class="theme-dot" data-theme="noirgold" title="黑金星河">
+              <span style="background: linear-gradient(135deg, #1c1917, #fbbf24)"></span>
+              <span class="dot-label">黑金</span>
+            </button>
+          </div>
+
+          <!-- Utility Buttons -->
+          <div class="glass-pill util-group">
+            <button id="btn-export-card" class="icon-btn" title="导出高清圣诞贺卡 (PNG)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>贺卡</span>
+            </button>
+            <button id="btn-pure-mode" class="icon-btn" title="纯净观赏模式 (快捷键 H)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <span>纯净</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Floating Pure Mode Exit Button -->
+      <button id="btn-exit-pure" class="exit-pure-btn hidden">
+        ✨ 恢复界面 (H)
+      </button>
+
+      <!-- Left Quick Music Box Widget -->
+      <aside class="music-widget glass-card">
+        <button id="btn-music-toggle" class="music-play-btn" title="播放/暂停八音盒 (快捷键 M)">
+          <span class="play-icon" id="music-play-icon">▶</span>
+          <span class="eq-bars" id="music-eq">
+            <i></i><i></i><i></i>
+          </span>
+        </button>
+        <div class="music-meta">
+          <div class="music-track-name" id="music-track-name">平安夜 · 八音盒</div>
+          <div class="music-sub-row">
+            <button id="btn-music-next" class="text-mini-btn">切歌 ↻</button>
+            <span class="sep">·</span>
+            <label class="text-mini-btn upload-label">
+              导入音频
+              <input id="input-audio-upload" type="file" accept="audio/*" hidden />
+            </label>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Bottom Floating Magic Dock -->
+      <nav class="magic-dock glass-pill" aria-label="核心交互工具栏">
+        <button id="btn-morph" class="dock-btn primary" title="在水晶球圣诞树与漫天星河间形变 (空格键)">
+          <span class="dock-icon">🌌</span>
+          <span class="dock-text" id="btn-morph-label">星河绽放</span>
+        </button>
+
+        <button id="btn-shake" class="dock-btn" title="摇晃水晶球掀起雪花漩涡 (快捷键 S)">
+          <span class="dock-icon">❄️</span>
+          <span class="dock-text">摇晃飘雪</span>
+        </button>
+
+        <button id="btn-fireworks" class="dock-btn" title="点亮树顶星绽放星尘烟花 (快捷键 F)">
+          <span class="dock-icon">🎆</span>
+          <span class="dock-text">星尘烟花</span>
+        </button>
+
+        <div class="dock-divider"></div>
+
+        <button id="btn-open-wish" class="dock-btn" title="制作专属许愿挂饰并放飞到树梢">
+          <span class="dock-icon">🌠</span>
+          <span class="dock-text">许愿挂饰</span>
+        </button>
+
+        <button id="btn-open-photos" class="dock-btn" title="浏览或上传拍立得照片墙">
+          <span class="dock-icon">🖼️</span>
+          <span class="dock-text">照片墙</span>
+        </button>
+
+        <button id="btn-toggle-dome" class="dock-btn active" title="显示或隐藏水晶玻璃罩">
+          <span class="dock-icon">🔮</span>
+          <span class="dock-text">玻璃罩</span>
+        </button>
+
+        <button id="btn-gesture" class="dock-btn" title="开启摄像头 AI 隔空手势魔法">
+          <span class="dock-icon">🖐️</span>
+          <span class="dock-text">隔空手势</span>
+        </button>
+      </nav>
+
+      <!-- Polaroid Focus Inspector Overlay -->
+      <div id="polaroid-overlay" class="polaroid-overlay hidden">
+        <div class="polaroid-controls glass-pill">
+          <button id="btn-polaroid-prev" class="icon-btn" title="上一张">← 上一张</button>
+          <button id="btn-polaroid-flip" class="icon-btn accent" title="翻转拍立得查看背面寄语">
+            ↻ 翻面看寄语
+          </button>
+          <button id="btn-polaroid-next" class="icon-btn" title="下一张">下一张 →</button>
+          <button id="btn-polaroid-close" class="icon-btn" title="放回星河 (Esc)">✕ 返回</button>
+        </div>
+        <div class="polaroid-caption-bar glass-card" id="polaroid-caption-bar">
+          <span id="polaroid-counter">1 / 8</span>
+          <strong id="polaroid-title-text">冬夜星光</strong>
+        </div>
+      </div>
+
+      <!-- Wish Inspector Card (when clicking a wish ornament on the tree) -->
+      <div id="wish-inspect-card" class="wish-inspect-card glass-card hidden">
+        <button id="btn-wish-inspect-close" class="close-x" aria-label="关闭">✕</button>
+        <div class="wish-inspect-badge" id="wish-inspect-style">✨ 水晶星芒许愿</div>
+        <p class="wish-inspect-text" id="wish-inspect-text"></p>
+        <div class="wish-inspect-footer">
+          <span id="wish-inspect-author"></span>
+          <button id="btn-wish-delete" class="danger-link hidden">摘下此挂饰</button>
+        </div>
+      </div>
+
+      <!-- Drawer / Modal: Make a Wish Ornament -->
+      <div id="wish-modal" class="modal-backdrop hidden">
+        <div class="modal-panel glass-card">
+          <div class="modal-header">
+            <div>
+              <span class="modal-eyebrow">MAKE A WISH</span>
+              <h2>制作专属许愿挂饰</h2>
+            </div>
+            <button id="btn-close-wish-modal" class="close-x" aria-label="关闭">✕</button>
+          </div>
+
+          <form id="wish-form" class="modal-body">
+            <div class="field-group">
+              <label>选择挂饰造型</label>
+              <div class="shape-grid" id="wish-shape-grid">
+                <button type="button" class="shape-opt active" data-shape="orb">
+                  <span>🔮</span><em>流金彩球</em>
+                </button>
+                <button type="button" class="shape-opt" data-shape="star">
+                  <span>⭐</span><em>水晶星芒</em>
+                </button>
+                <button type="button" class="shape-opt" data-shape="gift">
+                  <span>🎁</span><em>蝴蝶礼盒</em>
+                </button>
+                <button type="button" class="shape-opt" data-shape="heart">
+                  <span>💎</span><em>糖果心愿</em>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label>挂饰微光色彩</label>
+              <div class="color-swatches" id="wish-color-swatches">
+                <button type="button" class="swatch active" data-color="#ffd873" style="background: #ffd873" title="香槟金"></button>
+                <button type="button" class="swatch" data-color="#ff6b8b" style="background: #ff6b8b" title="浆果红"></button>
+                <button type="button" class="swatch" data-color="#7dd3fc" style="background: #7dd3fc" title="冰川蓝"></button>
+                <button type="button" class="swatch" data-color="#c4b5fd" style="background: #c4b5fd" title="丁香紫"></button>
+                <button type="button" class="swatch" data-color="#6ee7b7" style="background: #6ee7b7" title="极光绿"></button>
+                <button type="button" class="swatch" data-color="#fbcfe8" style="background: #fbcfe8" title="樱花粉"></button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="wish-message-input">写下你的圣诞心愿（最多 60 字）</label>
+              <textarea
+                id="wish-message-input"
+                rows="3"
+                maxlength="60"
+                placeholder="愿新的一年星河长明，所愿皆所得..."
+                required
+              ></textarea>
+            </div>
+
+            <div class="field-group">
+              <label for="wish-author-input">署名</label>
+              <input id="wish-author-input" type="text" maxlength="16" placeholder="旅人 / 你的名字" />
+            </div>
+
+            <div class="modal-actions">
+              <span class="wish-count-hint" id="wish-count-hint">树上已有 3 颗许愿星</span>
+              <button type="submit" class="btn-submit-gold">✨ 放飞挂上树梢</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Drawer / Modal: Photo Wall Manager -->
+      <div id="photo-modal" class="modal-backdrop hidden">
+        <div class="modal-panel glass-card">
+          <div class="modal-header">
+            <div>
+              <span class="modal-eyebrow">POLAROID MEMORY GALLERY</span>
+              <h2>拍立得照片墙</h2>
+            </div>
+            <button id="btn-close-photo-modal" class="close-x" aria-label="关闭">✕</button>
+          </div>
+
+          <div class="modal-body">
+            <p class="modal-desc">
+              上传你的本地照片，自动生成双面 3D 拍立得环绕圣诞树（点击树周任意相框可飞至眼前翻面阅读寄语）。
+            </p>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="photo-caption-input">照片标题（可选）</label>
+                <input id="photo-caption-input" type="text" maxlength="20" placeholder="例如：冬日合照" />
+              </div>
+              <div class="field-group">
+                <label for="photo-note-input">背面暖心寄语（可选）</label>
+                <input id="photo-note-input" type="text" maxlength="50" placeholder="翻面时看到的悄悄话..." />
+              </div>
+            </div>
+
+            <label class="upload-dropzone">
+              <input id="input-photo-upload" type="file" accept="image/*" multiple hidden />
+              <span class="upload-dz-icon">📸</span>
+              <strong>点击选择一张或多张照片</strong>
+              <small>或直接把图片拖拽到水晶球画面中 · 仅在本地浏览器渲染</small>
+            </label>
+
+            <div class="photo-modal-footer">
+              <button id="btn-browse-first-photo" class="btn-outline">✨ 立刻预览第一张拍立得</button>
+              <button id="btn-reset-photos" class="danger-link">恢复默认童话明信片</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hand Gesture PiP Panel (bottom-right, visible when enabled) -->
+      <div id="gesture-pip" class="gesture-pip glass-card hidden">
+        <div class="gesture-pip-header">
+          <span class="gesture-status-dot" id="gesture-status-dot"></span>
+          <span id="gesture-status-text">正在启动魔法视觉...</span>
+          <button id="btn-close-gesture" class="close-x small" aria-label="关闭手势">✕</button>
+        </div>
+        <div class="gesture-video-wrap">
+          <video id="gesture-video" playsinline muted></video>
+          <canvas id="gesture-canvas" width="240" height="160"></canvas>
+          <div class="gesture-badge" id="gesture-detected-badge">等待手势...</div>
+        </div>
+        <div class="gesture-legend">
+          <span>✊ 聚树</span>
+          <span>🖐️ 星河</span>
+          <span>🤏 看照片</span>
+          <span>👋 旋转</span>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+      <!-- Greeting Card Export Dialog Preview -->
+      <div id="export-modal" class="modal-backdrop hidden">
+        <div class="modal-panel glass-card export-panel">
+          <div class="modal-header">
+            <div>
+              <span class="modal-eyebrow">HOLIDAY POSTCARD</span>
+              <h2>水晶球圣诞贺卡</h2>
+            </div>
+            <button id="btn-close-export" class="close-x" aria-label="关闭">✕</button>
+          </div>
+          <div class="modal-body">
+            <img id="export-preview-img" class="export-preview-img" alt="圣诞贺卡预览" />
+            <div class="field-group">
+              <label for="export-greeting-input">自定义贺卡祝福语</label>
+              <input
+                id="export-greeting-input"
+                type="text"
+                maxlength="40"
+                value="Merry Christmas · 愿冬日童话常伴左右"
+              />
+            </div>
+            <div class="modal-actions">
+              <button id="btn-regenerate-card" class="btn-outline">刷新文字</button>
+              <a id="btn-download-card" class="btn-submit-gold" download="fairytale-snowglobe-card.png">
+                ⬇ 下载高清贺卡
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "fairytale-snowglobe-tree",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5178 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "node scripts/build-singlefile.mjs",
+    "preview": "vite preview --port 4178"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.18",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
